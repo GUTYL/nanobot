@@ -661,4 +661,42 @@ describe("Settings capabilities", () => {
       ),
     );
   });
+
+  it("renders CLI image provider status without API provider setup button or request overrides", async () => {
+    await resetScenario();
+    const base = settingsPayload();
+    const cliPayload: SettingsPayload = {
+      ...base,
+      image_generation: {
+        ...base.image_generation,
+        enabled: true,
+        provider: "agy",
+        provider_configured: false,
+        model: "default",
+        request_overrides_supported: true,
+        providers: [
+          {
+            name: "agy",
+            label: "Antigravity CLI (agy)",
+            configured: false,
+            auth_type: "cli",
+            uses_images_api: false,
+            models: ["default", "gemini-4-carbon-low"],
+            default_model: "default",
+          },
+        ],
+      },
+    };
+    renderSettingsView({ initialSection: "image", initialSettings: cliPayload });
+
+    fireEvent.click(screen.getByRole("button", { name: "Setup status" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Uses the local agy CLI installed on this machine.",
+    );
+    expect(screen.queryByRole("button", { name: "Configure provider" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Service URL")).not.toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Install and sign in to the agy CLI");
+    fireEvent.click(screen.getByRole("button", { name: "Advanced options" }));
+    expect(screen.queryByRole("button", { name: /Body parameters/i })).not.toBeInTheDocument();
+  });
 });

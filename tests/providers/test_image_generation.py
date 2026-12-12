@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 import sys
@@ -11,6 +12,7 @@ import httpx
 import pytest
 
 from nanobot.providers.image_generation import (
+    AgyImageGenerationClient,
     AIHubMixImageGenerationClient,
     CodexImageGenerationClient,
     CustomImageGenerationClient,
@@ -1377,3 +1379,149 @@ async def test_modelscope_errors_and_poll_timeout(monkeypatch: pytest.MonkeyPatc
                 model="m",
             )
         assert len(timeout_fake.get_calls) == 3
+
+
+@pytest.mark.asyncio
+async def test_agy_image_generation_success_with_reference_images_and_brain_scan(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    brain_root = tmp_path / "brain"
+    conv_id = "conv_12345678"
+    conv_dir = brain_root / conv_id
+    conv_dir.mkdir(parents=True)
+    generated_file = conv_dir / "apple_123.png"
+    generated_file.write_bytes(PNG_BYTES)
+
+    ref_file = tmp_path / "ref.png"
+    ref_file.write_bytes(PNG_BYTES)
+
+    recorded: dict[str, Any] = {}
+
+    class FakeProc:
+        returncode = 0
+        pid = 99999
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            payload = {
+                "conversation_id": conv_id,
+                "status": "SUCCESS",
+                "response": f"Generated at {generated_file}\n",
+            }
+            return json.dumps(payload).encode("utf-8"), b""
+
+        def kill(self) -> None:
+            pass
+
+        async def wait(self) -> int:
+            return 0
+
+    async def fake_create_subprocess_exec(*args: Any, **kwargs: Any) -> FakeProc:
+        recorded["cmd"] = list(args)
+        recorded["cwd"] = kwargs.get("cwd")
+        return FakeProc()
+
+    monkeypatch.setattr(
+        "nanobot.providers.image_generation.resolve_agy_executable",
+        lambda: "/usr/local/bin/agy",
+    )
+    monkeypatch.setattr(
+        "nanobot.providers.image_generation._agy_brain_root",
+        lambda: brain_root,
+    )
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
+
+    client = AgyImageGenerationClient(api_key=None)
+    result = await client.generate(
+        prompt="turn apple green",
+        model="gemini-4-carbon-low",
+        reference_images=[str(ref_file)],
+        aspect_ratio="16:9",
+        image_size="2K",
+    )
+
+    assert len(result.images) == 1
+    assert result.images[0].startswith("data:image/png;base64,")
+    assert base64.b64decode(result.images[0].split(",", 1)[1]) == PNG_BYTES
+    cmd = recorded["cmd"]
+    assert cmd[0] == "/usr/local/bin/agy"
+    assert "--model" in cmd
+    assert cmd[cmd.index("--model") + 1] == "gemini-4-carbon-low"
+    # References are copied into the scratch workspace; the original dir is never exposed.
+    assert "--add-dir" not in cmd
+    instruction = cmd[cmd.index("-p") + 1]
+    assert "Aspect ratio: 16:9" in instruction
+    assert str(ref_file.resolve()) not in instruction
+    assert "/inputs/ref-0.png" in instruction
+    assert "Do not run shell commands" in instruction
+
+
+@pytest.mark.asyncio
+async def test_agy_image_generation_errors_and_missing_binary(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr("nanobot.providers.image_generation.resolve_agy_executable", lambda: None)
+    with pytest.raises(ImageGenerationError, match="agy"):
+        await AgyImageGenerationClient(api_key=None).generate(prompt="draw", model="default")
+
+    monkeypatch.setattr(
+        "nanobot.providers.image_generation.resolve_agy_executable",
+        lambda: "/usr/local/bin/agy",
+    )
+
+    class ErrorProc:
+        returncode = 1
+        pid = 99998
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            return json.dumps({"status": "ERROR", "error": "not logged in"}).encode("utf-8"), b""
+
+        def kill(self) -> None:
+            pass
+
+        async def wait(self) -> int:
+            return 1
+
+    async def fake_exec_error(*args: Any, **kwargs: Any) -> ErrorProc:
+        return ErrorProc()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec_error)
+    with pytest.raises(ImageGenerationError, match="not logged in"):
+        await AgyImageGenerationClient(api_key=None).generate(prompt="draw", model="default")
+
+    # Rejects paths outside allowed brain/workdir roots
+    outside = tmp_path / "outside.png"
+    outside.write_bytes(PNG_BYTES)
+    brain_root = tmp_path / "brain"
+    (brain_root / "conv_safe1234").mkdir(parents=True)
+
+    class OutsidePathProc:
+        returncode = 0
+        pid = 99997
+
+        async def communicate(self) -> tuple[bytes, bytes]:
+            return (
+                json.dumps(
+                    {
+                        "conversation_id": "conv_safe1234",
+                        "status": "SUCCESS",
+                        "response": str(outside),
+                    }
+                ).encode("utf-8"),
+                b"",
+            )
+
+        def kill(self) -> None:
+            pass
+
+        async def wait(self) -> int:
+            return 0
+
+    async def fake_exec_outside(*args: Any, **kwargs: Any) -> OutsidePathProc:
+        return OutsidePathProc()
+
+    monkeypatch.setattr("nanobot.providers.image_generation._agy_brain_root", lambda: brain_root)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec_outside)
+    with pytest.raises(ImageGenerationError, match="returned no images"):
+        await AgyImageGenerationClient(api_key=None).generate(prompt="draw", model="default")

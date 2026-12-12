@@ -276,3 +276,34 @@ async def test_generate_image_tool_rejects_reference_outside_workspace(tmp_path:
     result = await tool.execute(prompt="edit", reference_images=[str(outside)])
 
     assert "reference_images must be inside the workspace" in result
+
+
+@pytest.mark.asyncio
+async def test_generate_image_tool_supports_agy_cli_provider(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    set_config_path(tmp_path / "config.json")
+    FakeImageClient.instances = []
+    monkeypatch.setattr(
+        "nanobot.agent.tools.image_generation.get_image_gen_provider",
+        lambda name, connection=None: FakeImageClient if name == "agy" else None,
+    )
+    tool = ImageGenerationTool(
+        workspace=tmp_path,
+        config=ImageGenerationToolConfig(
+            enabled=True,
+            provider="agy",
+            model="default",
+        ),
+    )
+
+    result = await tool.execute(prompt="draw a mountain")
+
+    payload = json.loads(result)
+    assert len(payload["artifacts"]) == 1
+    assert payload["artifacts"][0]["provider"] == "agy"
+    assert Path(payload["artifacts"][0]["path"]).is_file()
+    fake = FakeImageClient.instances[0]
+    assert fake.kwargs["api_key"] is None
+    assert fake.calls[0]["model"] == "default"

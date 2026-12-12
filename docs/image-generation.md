@@ -51,7 +51,7 @@ Generated images are saved locally under `~/.nanobot/media/generated/YYYY-MM-DD/
 | Option | Default | Description |
 |---|---|---|
 | `tools.imageGeneration.enabled` | `false` | Enable or disable image generation |
-| `tools.imageGeneration.provider` | `"openrouter"` | Provider name (`openrouter`, `openai`, `openai_codex`, `custom`, `aihubmix`, `minimax`, `gemini`, `ollama`, `stepfun`, `zhipu`, `modelscope`, or a named custom connection) |
+| `tools.imageGeneration.provider` | `"openrouter"` | Provider name (`openrouter`, `openai`, `openai_codex`, `agy`, `custom`, `aihubmix`, `minimax`, `gemini`, `ollama`, `stepfun`, `zhipu`, `modelscope`, or a named custom connection) |
 | `tools.imageGeneration.model` | `"openai/gpt-5.4-image-2"` | Image model ID |
 | `tools.imageGeneration.defaultAspectRatio` | `"1:1"` | Default aspect ratio when not specified in chat |
 | `tools.imageGeneration.defaultImageSize` | `"1K"` | Default size hint (e.g. `1K`, `2K`, `4K`, or `1024x1024`) |
@@ -327,7 +327,28 @@ Supports text-to-image and image editing (e.g. `Qwen/Qwen-Image-2512`). Supporte
 
 </details>
 
-## Prompting Tips
+### Antigravity CLI (`agy`)
+
+Uses the locally installed and signed-in `agy` CLI (`agy login`) to generate and edit images via its built-in `image-generator` subagent—no separate image API key is needed. Set `model` to `"default"` to use `agy`'s configured default model, or specify any model ID supported by `agy models`.
+
+<details>
+<summary>Manual configuration</summary>
+
+```json
+{
+  "tools": {
+    "imageGeneration": {
+      "enabled": true,
+      "provider": "agy",
+      "model": "default"
+    }
+  }
+}
+```
+
+</details>
+
+### Prompting Tips
 
 For better results, include the subject, composition, style/mood/lighting, any exact quoted text, and what should stay unchanged when editing:
 

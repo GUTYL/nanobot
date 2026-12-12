@@ -19,6 +19,7 @@ import {
 } from "@/icons";
 
 export const PROVIDER_ICONS: Record<string, IconComponent> = {
+  agy: Sparkles,
   custom: Hexagon,
   openrouter: Sparkles,
   orcarouter: Sparkles,

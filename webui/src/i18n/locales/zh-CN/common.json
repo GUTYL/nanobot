@@ -963,6 +963,7 @@
       "notificationSound": "回复结束时播放提示音，后台也会播放。",
       "jinaReader": "优先用 Jina Reader 读取网页\n\n读取网页时，优先使用可用的 Jina Reader。",
       "imageProviderStatus": "使用提供商页保存的凭据",
+      "imageProviderCliStatus": "使用本机已安装并登录的 agy CLI",
       "localServiceAccess": "完全访问的 Shell 可连接本机服务\n\n允许具有“完全访问权限”的 Shell 命令连接本机服务。",
       "webuiDefaultAccess": "项目未设置权限时使用\n\n对话所属项目未单独设置权限时，使用此权限。",
       "localServiceAccessNative": "完全访问的 Shell 可连接本机服务\n\n允许具有“完全访问权限”的 Shell 命令连接这台 Mac 上的服务。",
@@ -1317,7 +1318,8 @@
       "searchOrTypeModel": "搜索或输入模型 ID",
       "typeModelId": "输入此提供商支持的模型 ID。",
       "configureProvider": "配置提供商",
-      "missingCredential": "启用图片生成前请先配置此提供商。"
+      "missingCredential": "启用图片生成前请先配置此提供商。",
+      "missingCli": "启用图片生成前请先安装并登录 agy CLI。"
     },
     "capabilities": {
       "providerSupport": "提供商支持包",

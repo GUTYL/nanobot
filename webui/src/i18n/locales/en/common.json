@@ -963,6 +963,7 @@
       "notificationSound": "Play a chime when a reply ends, even in the background.",
       "jinaReader": "Prefer Jina Reader for reading pages.\n\nUse Jina Reader to read web pages when available.",
       "imageProviderStatus": "Uses credentials saved in Providers.",
+      "imageProviderCliStatus": "Uses the local agy CLI installed on this machine.",
       "localServiceAccess": "Full Access Shell commands can reach local services.\n\nAllow Full Access shell commands to reach localhost services.",
       "webuiDefaultAccess": "Used when the project has no custom permission.\n\nUsed by web chats without a project-specific permission.",
       "localServiceAccessNative": "Full Access Shell commands can reach services on this Mac.\n\nAllow Full Access shell commands to reach services on this Mac.",
@@ -1317,7 +1318,8 @@
       "searchOrTypeModel": "Search or type model ID",
       "typeModelId": "Type the model ID supported by this provider.",
       "configureProvider": "Configure provider",
-      "missingCredential": "Configure this provider before enabling image generation."
+      "missingCredential": "Configure this provider before enabling image generation.",
+      "missingCli": "Install and sign in to the agy CLI before enabling image generation."
     },
     "capabilities": {
       "providerSupport": "Provider dependencies",

@@ -99,3 +99,35 @@ def test_capability_domain_updates_representative_settings() -> None:
     assert payload["web_search"]["max_results"] == 7
     assert payload["image_generation"]["enabled"] is True
     assert payload["transcription"]["provider"] == "openrouter"
+
+
+def test_agy_image_provider_settings_availability(monkeypatch: pytest.MonkeyPatch) -> None:
+    config = Config()
+
+    monkeypatch.setattr(
+        "nanobot.providers.image_generation.resolve_agy_executable",
+        lambda: "/usr/local/bin/agy",
+    )
+    payload = capability_settings_payload(config, oauth_status=_oauth_status)["image_generation"]
+    agy_row = next(row for row in payload["providers"] if row["name"] == "agy")
+    assert agy_row["configured"] is True
+    assert agy_row["auth_type"] == "cli"
+    assert agy_row["uses_images_api"] is False
+    assert agy_row["default_model"] == "default"
+    assert update_image_generation_settings(
+        config,
+        {"enabled": ["true"], "provider": ["agy"], "model": ["default"]},
+        oauth_status=_oauth_status,
+    )
+    assert config.tools.image_generation.provider == "agy"
+
+    monkeypatch.setattr(
+        "nanobot.providers.image_generation.resolve_agy_executable",
+        lambda: None,
+    )
+    with pytest.raises(WebUISettingsError, match="not configured"):
+        update_image_generation_settings(
+            config,
+            {"enabled": ["true"], "provider": ["agy"]},
+            oauth_status=_oauth_status,
+        )

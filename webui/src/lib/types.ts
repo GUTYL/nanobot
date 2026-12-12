@@ -991,7 +991,7 @@ export interface SettingsPayload extends RestartState {
       name: string;
       label: string;
       configured: boolean;
-      auth_type?: "api_key" | "oauth";
+      auth_type?: "api_key" | "oauth" | "cli";
       api_key_hint?: string | null;
       api_base?: string | null;
       default_api_base?: string | null;

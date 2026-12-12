@@ -92,22 +92,47 @@ def _image_generation_provider_rows(
         spec = find_by_name(name)
         provider_config = getattr(config.providers, name, None)
         image_provider = get_image_gen_provider(name, provider_config)
-        configured = (
-            provider_configured_for_settings(spec, provider_config, oauth_status)
-            if spec is not None and provider_config is not None
-            else bool(provider_config and provider_config.api_base)
+        runtime_available = image_provider.is_available() if image_provider is not None else None
+        if runtime_available is not None:
+            configured = runtime_available
+        elif spec is not None and provider_config is not None:
+            configured = provider_configured_for_settings(spec, provider_config, oauth_status)
+        else:
+            configured = bool(provider_config and provider_config.api_base)
+        auth_type = (
+            image_provider.auth_type
+            if image_provider is not None and image_provider.auth_type
+            else ("oauth" if spec is not None and spec.is_oauth else "api_key")
+        )
+        uses_images_api = (
+            image_provider.uses_images_api
+            if image_provider is not None and image_provider.uses_images_api is not None
+            else (spec is None or name == "custom")
+        )
+        label = (
+            spec.label
+            if spec is not None
+            else getattr(provider_config, "display_name", None)
+            or (
+                image_provider.display_label
+                if image_provider is not None and image_provider.display_label
+                else None
+            )
+            or name
         )
         rows.append(
             {
                 "name": name,
-                "label": spec.label if spec is not None else getattr(provider_config, "display_name", None) or name,
-                "uses_images_api": spec is None or name == "custom",
+                "label": label,
+                "uses_images_api": uses_images_api,
                 "configured": configured,
-                "auth_type": "oauth" if spec is not None and spec.is_oauth else "api_key",
+                "auth_type": auth_type,
                 "api_key_hint": mask_secret_hint(getattr(provider_config, "api_key", None)),
                 "api_base": getattr(provider_config, "api_base", None),
                 "default_api_base": (
-                    spec.default_api_base if spec and spec.default_api_base else None
+                    spec.default_api_base
+                    if spec and spec.default_api_base
+                    else (name if auth_type == "cli" else None)
                 ),
                 "models": list(image_provider.model_options) if image_provider else [],
                 "default_model": (

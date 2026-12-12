@@ -88,6 +88,7 @@ export function ImageGenerationSettings({
   const tx = (key: string, fallback: string) => t(key, { defaultValue: fallback });
   const selectedProvider =
     settings.image_generation.providers.find((provider) => provider.name === form.provider);
+  const isCliProvider = selectedProvider?.auth_type === "cli";
   const providerConfigured = !!selectedProvider?.configured;
   const missingCredential = form.enabled && !providerConfigured;
   const localEdits = useEditCompletion(form, dirty, onSave, !editCompletion && !missingCredential);
@@ -140,7 +141,11 @@ export function ImageGenerationSettings({
           </SettingsRow>
           <SettingsRow
             title={tx("settings.rows.imageProviderStatus", "Provider status")}
-            description={tx("settings.help.imageProviderStatus", "Image generation reuses provider credentials from Providers.")}
+            description={
+              isCliProvider
+                ? tx("settings.help.imageProviderCliStatus", "Uses the local agy CLI installed on this machine.")
+                : tx("settings.help.imageProviderStatus", "Image generation reuses provider credentials from Providers.")
+            }
           >
             <div className="flex flex-wrap items-center justify-end gap-2">
               <StatusPill tone={providerConfigured ? "success" : "neutral"}>
@@ -148,13 +153,14 @@ export function ImageGenerationSettings({
                   ? tx("settings.values.configured", "Configured")
                   : tx("settings.values.notConfigured", "Not configured")}
               </StatusPill>
-              {!providerConfigured ? (
+              {!providerConfigured && !isCliProvider ? (
                 <Button size="sm" variant="outline" onClick={onOpenProviders} className="rounded-full">
                   {tx("settings.image.configureProvider", "Configure provider")}
                 </Button>
               ) : null}
             </div>
           </SettingsRow>
+          {!isCliProvider ? (
           <SettingsRow title={tx("settings.rows.imageProviderBase", "Provider URL")}>
             <BlurMorph contentKey={selectedProvider?.name ?? "none"} inline className="max-w-[320px]">
               <span className="max-w-[320px] truncate text-right text-[13px] text-muted-foreground">
@@ -162,6 +168,7 @@ export function ImageGenerationSettings({
               </span>
             </BlurMorph>
           </SettingsRow>
+          ) : null}
           <SettingsRow title={tx("settings.rows.imageModel", "Image model")}>
             <ModelIdPicker
               token={token}
@@ -205,7 +212,7 @@ export function ImageGenerationSettings({
             />
           </SettingsRow>
           <SettingsAdvancedOptions>
-          {settings.image_generation.request_overrides_supported && (
+          {settings.image_generation.request_overrides_supported && !isCliProvider && (
             <div className="settings-list-inset space-y-3 py-3">
               <p className="text-[13px] text-muted-foreground">{t("settings.image.requestOverridesHint")}</p>
               <ProviderParameterFields fields={["extra_headers", "extra_body"]}
@@ -241,7 +248,11 @@ export function ImageGenerationSettings({
             disabled={missingCredential}
             message={
               missingCredential
-                ? tx("settings.image.missingCredential", "Configure this provider before enabling image generation.")
+                ? (
+                  isCliProvider
+                    ? tx("settings.image.missingCli", "Install and sign in to the agy CLI before enabling image generation.")
+                    : tx("settings.image.missingCredential", "Configure this provider before enabling image generation.")
+                )
                 : error
             }
             onSave={onSave}
